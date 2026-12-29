@@ -61,6 +61,12 @@ draw();
 var touched = Date.now();
 document.addEventListener("pointerdown", function () { touched = Date.now(); });
 setInterval(function () { if (device === "tablet" && !document.hidden && Date.now() - touched > 120000) location.href = "../Routine/"; }, 5000);
+/* On the tablet, the first tap hides the address bar (like Routine Stars). Links and typing boxes are left alone. */
+function goFull(e) {
+  if (!(device === "tablet") || document.fullscreenElement || !document.documentElement.requestFullscreen || e.target.closest("a,input,textarea,select")) return;
+  try { var p = document.documentElement.requestFullscreen({ navigationUI: "hide" }); if (p && p.catch) p.catch(function () {}); } catch (x) {}
+}
+document.addEventListener("click", goFull, true);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
 </script>
 </body>
