@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f6fb">
+<meta name="robots" content="noindex">
+<title>Medicine record</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#232a3b;--muted:#5b6478;--line:#d9dfeb;--blue:#2456a6;--red:#b3261e;--redbg:#fde8e6;--amber:#7a4b00;--amberbg:#fff0cc;--bluebg:#e7effb}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#f4f6fb;color:var(--ink);font:500 16px/1.4 ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,"Noto Color Emoji",sans-serif}
+main{max-width:640px;margin:0 auto;padding:14px 14px 80px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--blue)}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.top h1{font-size:23px;margin:0;flex:1}
+.top a,.top button{border:none;background:#fff;border-radius:14px;min-width:46px;height:46px;display:grid;place-items:center;font-size:20px;text-decoration:none;box-shadow:0 2px 0 rgba(0,0,0,.06)}
+.sync{border-radius:14px;padding:10px 14px;font-weight:700;font-size:15px;margin-bottom:12px;background:#fff;color:var(--muted)}
+.sync.bad{background:var(--amberbg);color:var(--amber)}
+.card{background:#fff;border-radius:20px;padding:14px;margin-bottom:14px;box-shadow:0 3px 0 rgba(0,0,0,.05);border-top:8px solid var(--c,#9aa7c2)}
+.card h2{margin:0 0 4px;font-size:22px}
+.med{border-top:1px solid var(--line);padding:12px 0}
+.med h3{margin:0;font-size:18px}
+.med h3 small{color:var(--muted);font-weight:600;font-size:14px}
+.last{margin:4px 0 8px}
+.state{border-radius:12px;padding:9px 12px;font-weight:700;margin:8px 0 10px;background:var(--bluebg);color:#1c3f78}
+.state.wait{background:var(--redbg);color:var(--red)}
+.state.unsure{background:var(--amberbg);color:var(--amber)}
+.btn{display:block;width:100%;border:2px solid var(--blue);background:#fff;color:var(--blue);border-radius:14px;padding:12px;font-weight:800;font-size:17px}
+.btn.main{background:var(--blue);color:#fff}
+.btn.red{border-color:var(--red);color:var(--red)}
+.btn+.btn{margin-top:10px}
+.link{border:none;background:none;color:var(--blue);font-weight:700;text-decoration:underline;padding:10px 0;min-height:44px}
+.small{font-size:14px;color:var(--muted)}
+.day{font-weight:800;margin:14px 0 4px}
+.dose{border-top:1px solid var(--line);padding:9px 0;display:flex;gap:10px;align-items:flex-start}
+.dose .t{flex:0 0 72px;font-weight:800}
+.dose .d{flex:1;min-width:0;overflow-wrap:anywhere}
+.dose.void .d>div:first-child,.dose.void .t{text-decoration:line-through;color:var(--muted)}
+.dose button{border:none;background:none;color:var(--muted);text-decoration:underline;font-size:14px;min-height:44px;padding:0 4px}
+.tag{display:inline-block;background:var(--amberbg);color:var(--amber);border-radius:99px;padding:1px 9px;font-size:13px;font-weight:700}
+.help{background:#fff;border-radius:20px;padding:14px;margin-bottom:14px}
+.help h2{margin:0 0 6px;font-size:18px}.help p{margin:6px 0}
+.sheet{position:fixed;inset:0;background:#f4f6fb;z-index:10;overflow-y:auto}
+.sheet .in{max-width:640px;margin:0 auto;padding:0 14px 40px}
+.bar{position:sticky;top:0;background:#f4f6fb;padding:12px 0 8px;display:flex;align-items:center;gap:10px;z-index:1}
+.bar h2{margin:0;font-size:21px;flex:1;line-height:1.2}
+.bar button{border:none;background:#fff;border-radius:14px;height:46px;padding:0 16px;font-weight:800}
+.who{border-radius:16px;padding:10px 14px;font-size:20px;font-weight:800;background:#fff;border-left:12px solid var(--c);margin-bottom:4px}
+.lab{font-weight:800;margin:18px 0 7px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{flex:1 1 30%;border:2px solid var(--line);background:#fff;border-radius:14px;min-height:50px;padding:8px 10px;font-weight:700}
+.chips button[aria-pressed=true]{border-color:var(--blue);background:var(--bluebg);box-shadow:inset 0 0 0 1px var(--blue)}
+input,textarea{width:100%;min-height:50px;border:2px solid var(--line);border-radius:14px;padding:10px 12px;font-size:18px;background:#fff}
+.amt{display:flex;align-items:center;gap:10px}.amt input{flex:0 0 130px;font-size:24px;font-weight:800}.amt b{font-size:19px}
+.mg{margin-top:6px;font-weight:700}
+.warn{background:var(--redbg);color:var(--red);border-radius:14px;padding:12px 14px;font-weight:700;margin:12px 0}
+.warn.check{background:var(--amberbg);color:var(--amber)}
+.warn a{color:inherit}
+.err{color:var(--red);font-weight:800;min-height:24px;margin:12px 0 6px}
+.code{font:800 21px/1.4 ui-monospace,Consolas,monospace;background:#fff;border-radius:14px;padding:14px;text-align:center;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.kidrow{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.kidrow button{border:none;background:#fff;border-radius:12px;height:50px;padding:0 14px;font-weight:700;color:var(--red)}
+dialog{border:none;border-radius:22px;padding:18px;width:min(520px,calc(100% - 28px));max-height:calc(100% - 28px);overflow-y:auto;color:var(--ink)}
+dialog::backdrop{background:rgba(25,30,45,.6)}
+dialog h2{margin:0 0 6px;font-size:22px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:99px;padding:12px 20px;font-weight:700;z-index:30;max-width:92vw}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="sheet" class="sheet" hidden></div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDY3YbSZh9zu3btXIT2ngNIjhHqgokslQQ",
+  authDomain: "routine-stars-c2486.firebaseapp.com",
+  databaseURL: "https://routine-stars-c2486-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "routine-stars-c2486",
+  storageBucket: "routine-stars-c2486.firebasestorage.app",
+  messagingSenderId: "237802647257",
+  appId: "1:237802647257:web:f9002d530eb78113c698c8"
+};
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* ---------- timing rules, checked 30 Dec 2026 ----------
+   Paracetamol: at least 4 hours apart, no more than 4 doses in 24 hours (KidsHealth NZ).
+   Ibuprofen: every 6 to 8 hours, no more than 3 doses in 24 hours (Medsafe data sheet).
+   This page never works out how much to give. */
+const HOUR = 3600000, DAY = 24 * HOUR;
+const MEDS = {
+  para: { name: "Paracetamol", eg: "Pamol, Panadol", gap: 4, max: 4, liquid: [120, 250] },
+  ibu:  { name: "Ibuprofen", eg: "Nurofen, Fenpaed", gap: 6, max: 3, liquid: [100, 200] }
+};
+const COLOURS = ["#ff8a3d", "#4c8dff", "#2bb673", "#9b5de5", "#ff5fa2", "#17bebb"];
+
+/* ---------- small helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const safeCol = c => /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#9aa7c2";
+function get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+function put(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+const ME = "family-medicine-me", CACHE = "family-medicine-cache", OUT = "family-medicine-unsent";
+const vals = o => Object.values(o || {}).filter(Boolean);
+const fmtT = ms => new Date(ms).toLocaleTimeString("en-NZ", { hour: "numeric", minute: "2-digit" });
+const dayKey = ms => new Date(ms).toDateString();
+function fmtDay(ms) {
+  if (dayKey(ms) === dayKey(Date.now())) return "today";
+  if (dayKey(ms) === dayKey(Date.now() - DAY)) return "yesterday";
+  if (dayKey(ms) === dayKey(Date.now() + DAY)) return "tomorrow";
+  return new Date(ms).toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" });
+}
+const fmtWhen = ms => fmtT(ms) + " " + fmtDay(ms);
+function ago(ms) {
+  const m = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+  if (m < 1) return "just now";
+  if (m < 60) return m + " min ago";
+  const h = Math.floor(m / 60);
+  return h < 48 ? `${h} h ${m % 60} min ago` : Math.floor(h / 24) + " days ago";
+}
+const num = n => String(Math.round(n * 100) / 100);
+const localInput = ms => { const d = new Date(ms); return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+let toastT; function toast(m) { $("toast").textContent = m; $("toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $("toast").hidden = true, 3500); }
+const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+
+/* ---------- record: what the cloud says, plus anything this phone hasn't sent yet ---------- */
+let me = get(ME, null);
+let cloud = get(CACHE, null) || { kids: {}, doses: {}, at: 0 };
+if (!me || cloud.code !== me.code) cloud = { kids: {}, doses: {}, at: 0 };
+const unsent = () => get(OUT, {});
+const allDoses = () => vals({ ...cloud.doses, ...unsent() });
+const kids = () => vals(cloud.kids).filter(k => !k.hidden).sort((a, b) => (a.order || 0) - (b.order || 0));
+
+/* does this dose count towards a medicine? cold and flu products can hold paracetamol or ibuprofen too */
+const countsAs = (d, key) => key.startsWith("o:") ? d.ing === "other" && "o:" + d.name.trim().toLowerCase() === key
+  : d.ing === key || !!(d.contains && d.contains[key]);
+const dosesFor = (kid, key) => allDoses().filter(d => d.kid === kid && !d.void && countsAs(d, key)).sort((a, b) => a.at - b.at);
+
+/* where things stand now for one child and one medicine */
+function standing(list, gap, max, now) {
+  const last = list[list.length - 1] || null, recent = list.filter(d => d.at > now - DAY);
+  let until = 0, why = "";
+  if (last && gap && last.at + gap * HOUR > now) { until = last.at + gap * HOUR; why = "gap"; }
+  if (max && recent.length >= max) { const t = recent[recent.length - max].at + DAY; if (t > until) { until = t; why = "max"; } }
+  return { last, count: recent.length, until, why };
+}
+/* problems a dose at time t would cause, including against doses recorded later than t */
+function clashes(list, t, gap, max) {
+  const out = [];
+  if (gap) { const near = list.filter(d => Math.abs(d.at - t) < gap * HOUR).sort((a, b) => Math.abs(a.at - t) - Math.abs(b.at - t))[0]; if (near) out.push({ type: "gap", near }); }
+  if (max) {
+    const times = list.map(d => d.at).concat(t).sort((a, b) => a - b);
+    const most = Math.max(...times.filter(s => s <= t && t < s + DAY).map(s => times.filter(x => x >= s && x < s + DAY).length));
+    if (most > max) out.push({ type: "max", n: most });
+  }
+  return out;
+}
+
+/* ---------- Firebase ---------- */
+let db = null, base = null, connected = false, loadedD = false, loadedK = false, checked = false, checkedAt = 0, checking = false, denied = false, started = false;
+const fresh = () => connected && loadedD && loadedK && checked && !denied;
+async function open() {
+  if (typeof firebase === "undefined") throw new Error("offline");
+  if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+  if (!firebase.auth().currentUser) await firebase.auth().signInAnonymously();
+  if (!db) db = firebase.database();
+}
+const isDenied = e => /permission.?denied/i.test((e && (e.code || "") + " " + (e.message || "")) || "");
+const at = code => db.ref("medicine/" + code);
+function saveCache() { cloud.code = me.code; put(CACHE, cloud); }
+async function start() {
+  if (!me || started) return;
+  started = true; render();
+  try { await within(open(), 15000); } catch (e) { started = false; setTimeout(start, 8000); render(); return; }
+  base = at(me.code);
+  const bad = e => { denied = true; console.error(e); render(); };
+  base.child("kids").on("value", s => { cloud.kids = s.val() || {}; loadedK = true; saveCache(); render(); }, bad);
+  base.child("doses").on("value", s => { cloud.doses = s.val() || {}; loadedD = true; saveCache(); render(); }, bad);
+  db.ref(".info/connected").on("value", s => { connected = !!s.val(); checked = false; if (connected) check(); render(); });
+}
+/* Asks the server a question that can't be answered from memory. An answer proves this phone is up to date. */
+async function check() {
+  if (!base || checking || !connected) return;
+  checking = true;
+  try { await within(base.child("meta").get(), 8000); checked = true; checkedAt = Date.now(); cloud.at = checkedAt; if (loadedD) saveCache(); sendUnsent(); }
+  catch (e) { checked = false; if (isDenied(e)) denied = true; else { try { db.goOffline(); db.goOnline(); } catch (x) {} } }
+  checking = false; render();
+}
+const sending = new Set();
+function sendUnsent() {
+  if (!base) return;
+  Object.entries(unsent()).forEach(([id, d]) => {
+    const sig = JSON.stringify(d); if (sending.has(sig)) return; sending.add(sig);
+    base.child("doses/" + id).set(d).then(() => {
+      const u = unsent(); if (u[id] && JSON.stringify(u[id]) === sig) { delete u[id]; put(OUT, u); cloud.doses = { ...cloud.doses, [id]: d }; saveCache(); }
+    }).catch(e => { if (isDenied(e)) denied = true; }).then(() => { sending.delete(sig); render(); });
+  });
+}
+/* Saved on this phone first, so a dose isn't lost if the signal drops or the page closes. */
+function saveDose(d) {
+  const u = unsent(); u[d.id] = d;
+  if (!put(OUT, u)) { alert("This phone couldn't save the dose. Write it down, then free up some storage."); return false; }
+  sendUnsent(); render(); return true;
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (Date.now() - checkedAt > 20000) checked = false; render(); start(); check(); });
+setInterval(() => { if (document.hidden) return; if (Date.now() - checkedAt > 60000) checked = false; check(); }, 25000);
+setInterval(() => { if (!document.hidden) render(); }, 30000);
+/* If the connection has been down for a while, try again now rather than waiting for Firebase's longer and longer gaps. */
+let downTicks = 0;
+setInterval(() => { if (document.hidden || !base || connected) { downTicks = 0; return; } if (++downTicks % 4 === 0) { db.goOffline(); db.goOnline(); } }, 10000);
+
+/* ---------- main screen ---------- */
+function doseText(d) {
+  const amt = d.unit ? num(d.amount) + " " + d.unit : d.amount;
+  let s = amt;
+  if (d.ing !== "other") s += d.strength ? (d.unit === "mL" ? ` of ${d.strength} mg in 5 mL` : ` of ${d.strength} mg each`) + ` (${num(d.mg)} mg)` : " (strength not recorded)";
+  return s;
+}
+const medName = d => d.ing === "other" ? d.name : MEDS[d.ing].name;
+function syncBox() {
+  const n = Object.keys(unsent()).length;
+  const un = n ? `<div class="sync bad">⚠️ ${n} ${n === 1 ? "entry hasn't" : "entries haven't"} been sent yet. The other parent can't see ${n === 1 ? "it" : "them"}. Keep this page open until this message goes.</div>` : "";
+  if (denied) return un + `<div class="sync bad">⚠️ Firebase refused access. The medicine rule may not be added yet. Don't rely on this record until this is fixed.</div>`;
+  if (fresh()) return un + `<div class="sync" role="status">✅ Up to date at ${fmtT(checkedAt)}</div>`;
+  return un + `<div class="sync bad" role="status">⚠️ <b>Not up to date.</b> ${cloud.at ? "Last updated " + fmtWhen(cloud.at) + ". " : ""}The other parent may have given a dose that isn't shown. Check with them first.</div>`;
+}
+function medBlock(k, key, name, eg, gap, max) {
+  const s = standing(dosesFor(k.id, key), gap, max, Date.now()), L = s.last;
+  let state;
+  if (s.until) state = `<div class="state wait">Too soon. Wait until at least ${fmtWhen(s.until)}. ${s.why === "max" ? `${s.count} doses recorded in the last 24 hours.` : `It hasn't been ${gap} hours yet.`}</div>`;
+  else if (!fresh()) state = `<div class="state unsure">Check with the other parent. This phone isn't up to date.</div>`;
+  else if (L && gap) state = `<div class="state">${gap} hours have passed since the last recorded dose.</div>`;
+  else state = "";
+  const via = L && L.ing !== key && !key.startsWith("o:") ? ` in ${esc(L.name)}` : "";
+  return `<div class="med"><h3>${esc(name)} ${eg ? `<small>${esc(eg)}</small>` : ""}</h3>
+    <div class="last">${L ? `Last recorded: <b>${fmtWhen(L.at)}</b> (${ago(L.at)})${via}<br>${esc(doseText(L))}, given by ${esc(L.by)}<br><span class="small">${s.count} recorded in the last 24 hours${max ? `, limit ${max}` : ""}</span>` : `<span class="small">No doses recorded</span>`}</div>
+    ${state}<button class="btn" data-a="new" data-k="${esc(k.id)}" data-m="${esc(key)}">Record ${esc(name.length > 22 ? "a dose" : name.toLowerCase())}</button></div>`;
+}
+function recentOthers(kid) {
+  const m = new Map();
+  allDoses().filter(d => d.kid === kid && d.ing === "other" && !d.void && d.at > Date.now() - 14 * DAY).sort((a, b) => a.at - b.at)
+    .forEach(d => m.set("o:" + d.name.trim().toLowerCase(), d));
+  return [...m];
+}
+function kidCard(k) {
+  return `<section class="card" style="--c:${safeCol(k.color)}"><h2>${esc(k.emoji)} ${esc(k.name)}</h2>
+    ${Object.entries(MEDS).map(([key, m]) => medBlock(k, key, m.name, m.eg, m.gap, m.max)).join("")}
+    ${recentOthers(k.id).map(([key, d]) => medBlock(k, key, d.name, "", d.gap, d.max)).join("")}
+    <div class="med"><button class="btn" data-a="new" data-k="${esc(k.id)}" data-m="other">Record another medicine</button>
+    <button class="link" data-a="hist" data-k="${esc(k.id)}">See ${esc(k.name)}'s full record</button></div></section>`;
+}
+const HELP = `<section class="help"><h2>Need help?</h2>
+  <p><b>Too much, or not sure:</b> call the National Poisons Centre straight away on <a href="tel:0800764766">0800 764 766</a>. Don't wait for symptoms.</p>
+  <p><b>Health advice, 24 hours:</b> Healthline <a href="tel:0800611116">0800 611 116</a>. <b>Emergency:</b> <a href="tel:111">111</a>.</p>
+  <p><b>How much to give:</b> use the label or <a href="https://healthify.nz/paracetamol-dose-calculator" target="_blank" rel="noopener">Healthify's paracetamol calculator</a>. For ibuprofen, ask a pharmacist or see <a href="https://healthify.nz/ibuprofen-children" target="_blank" rel="noopener">Healthify</a>.</p>
+  <p class="small">This page only shows what has been recorded. It can't tell you whether a dose is safe. If the label or your doctor says something different, follow them.</p></section>`;
+function render() {
+  if (!me) { if (!$("setup")) setupScreen(); return; }
+  $("app").innerHTML = `<div class="top"><a href="./" aria-label="Family home">🏠</a><h1>Medicine record</h1><button data-a="settings" aria-label="Settings">⚙️</button></div>
+    ${syncBox()}${kids().map(kidCard).join("") || (loadedK || !connected ? `<div class="help">No children yet. Add them in ⚙️ Settings.</div>` : `<div class="help">Loading…</div>`)}${HELP}`;
+  if (histKid && !$("sheet").hidden && $("sheet").dataset.v === "hist") drawHist();
+}
+
+/* ---------- first set-up on a phone ---------- */
+const genCode = () => { const a = "abcdefghjkmnpqrstuvwxyz23456789", r = new Uint32Array(16); crypto.getRandomValues(r); return Array.from(r, n => a[n % a.length]).join("").match(/.{4}/g).join("-"); };
+const normCode = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/(.{4})(?=.)/g, "$1-");
+let setKids = null;
+function setupScreen() {
+  if (!setKids) {
+    const star = vals(get("kid-routines-remote-kids", []));
+    setKids = star.length ? star.map(k => ({ id: String(k.id), name: k.name, emoji: k.emoji, color: k.color })) : [{ name: "", emoji: "🙂" }, { name: "", emoji: "🙂" }];
+  }
+  $("app").innerHTML = `<div id="setup"><div class="top"><a href="./" aria-label="Family home">🏠</a><h1>Medicine record</h1></div>
+    <div class="sync bad">Parents' phones only. Don't set this up on the kids' tablet.</div>
+    <label class="lab" for="sname">Your name</label><input id="sname" maxlength="30" placeholder="e.g. Mum or Dad" autocomplete="off">
+    <section class="card" style="margin-top:18px"><h2>First parent</h2><p>Check the children's names, then start the record. You'll get a parent code for the other phone.</p>
+      <div id="skids">${setKids.map((k, i) => `<div class="kidrow"><input data-sk="${i}" aria-label="Child ${i + 1}" maxlength="30" placeholder="Child's name" value="${esc(k.name)}"></div>`).join("")}</div>
+      <button class="link" data-a="skadd">+ Add a child</button>
+      <button class="btn main" data-a="create">Start a new record</button></section>
+    <section class="card"><h2>Second parent</h2><label class="lab" for="scode" style="margin-top:6px">Parent code from the first phone</label>
+      <input id="scode" placeholder="xxxx-xxxx-xxxx-xxxx" autocapitalize="off" autocomplete="off" spellcheck="false"><div style="height:10px"></div>
+      <button class="btn main" data-a="join">Join this record</button></section>
+    <div class="err" id="serr" role="alert"></div></div>`;
+}
+const setupErr = e => $("serr").textContent = isDenied(e) ? "Firebase refused. Add the medicine rule in Firebase first." : "Couldn't connect. Check the internet and try again.";
+let busy = false;
+async function create() {
+  const name = $("sname").value.trim(), list = setKids.filter(k => (k.name || "").trim());
+  if (!name) { $("serr").textContent = "Add your name first."; return; }
+  if (!list.length) { $("serr").textContent = "Add at least one child."; return; }
+  if (busy) return; busy = true; $("serr").textContent = "Setting up…";
+  try {
+    await within(open(), 15000);
+    const code = genCode(), ks = {};
+    list.forEach((k, i) => { const id = k.id || at(code).push().key; ks[id] = { id, name: k.name.trim(), emoji: k.emoji || "🙂", color: safeCol(k.color) === k.color ? k.color : COLOURS[i % COLOURS.length], order: i }; });
+    await within(at(code).child("kids").set(ks), 15000);
+    await within(at(code).child("meta").set({ created: Date.now(), by: name }), 15000);
+    me = { code, name }; put(ME, me); cloud = { kids: ks, doses: {}, at: 0 }; saveCache(); start(); settings(true);
+  } catch (e) { console.error(e); setupErr(e); }
+  busy = false;
+}
+async function join() {
+  const name = $("sname").value.trim(), code = normCode($("scode").value), fam = get("kid-routines-family", {});
+  if (!name) { $("serr").textContent = "Add your name first."; return; }
+  if (code.length !== 19) { $("serr").textContent = "The parent code has 16 letters and numbers. Check it and try again."; return; }
+  if (busy) return; busy = true; $("serr").textContent = "Checking…";
+  try {
+    await within(open(), 15000);
+    const s = await within(at(code).child("meta").get(), 15000);
+    if (!s.exists()) $("serr").textContent = fam.code && normCode(fam.code) === code ? "That's the kids' family code. Medicine uses its own parent code." : "No record has that code. Check each letter and number.";
+    else { me = { code, name }; put(ME, me); cloud = { kids: {}, doses: {}, at: 0 }; saveCache(); start(); }
+  } catch (e) { console.error(e); setupErr(e); }
+  busy = false;
+}
+
+/* ---------- recording a dose ---------- */
+let F = null, histKid = null, histDays = 14;
+function sheet(v, html) { const s = $("sheet"), y = s.dataset.v === v && !s.hidden ? s.scrollTop : 0; s.dataset.v = v; s.innerHTML = `<div class="in">${html}</div>`; if (s.hidden) history.pushState({ sheet: 1 }, ""); s.hidden = false; document.body.style.overflow = "hidden"; s.scrollTop = y; }
+function hideSheet() { $("sheet").hidden = true; $("sheet").innerHTML = ""; $("sheet").dataset.v = ""; document.body.style.overflow = ""; F = null; histKid = null; if ($("dlg").open) $("dlg").close(); render(); }
+function closeSheet() { if (history.state && history.state.sheet) history.back(); else hideSheet(); }
+addEventListener("popstate", () => { if (!$("sheet").hidden) hideSheet(); });
+if (history.state && history.state.sheet) history.replaceState(null, "");
+
+function newDose(kid, m) {
+  F = { kid, ing: MEDS[m] ? m : "other", key: m, strength: null, form: "liquid", amount: "", unit: "mL", when: "now", time: "", by: me.name, note: "", name: "", has: null, gap: "", max: "", each: "" };
+  if (m.startsWith("o:")) {
+    const d = dosesFor(kid, m).pop();
+    if (d) { F.name = d.name; F.unit = d.unit; F.gap = d.gap || ""; F.max = d.max || ""; F.has = d.contains ? (d.contains.para && d.contains.ibu ? "unsure" : d.contains.para ? "para" : "ibu") : "none"; }
+  }
+  drawForm();
+}
+const chip = (f, v, l) => `<button type="button" data-f="${f}" data-v="${esc(v)}" aria-pressed="${String(F[f]) === String(v)}">${l}</button>`;
+function drawForm() {
+  const k = cloud.kids[F.kid], M = MEDS[F.ing], other = F.ing === "other";
+  const st = M ? standing(dosesFor(F.kid, F.ing), M.gap, M.max, Date.now()) : null;
+  const lastD = M ? dosesFor(F.kid, F.ing).filter(d => d.ing === F.ing).pop() : null;
+  sheet("form", `<div class="bar"><h2>${M ? M.name : "Medicine"} for ${esc(k.name)}</h2><button data-a="close">Cancel</button></div>
+    <div class="who" style="--c:${safeCol(k.color)}">For ${esc(k.emoji)} ${esc(k.name)}</div>
+    ${st && st.until ? `<div class="warn">Too soon to give another dose. Wait until at least ${fmtWhen(st.until)}. Last recorded: ${fmtWhen(st.last.at)} by ${esc(st.last.by)}.</div>` : ""}
+    ${!fresh() ? `<div class="warn check">This phone isn't up to date. Check with the other parent before giving anything.</div>` : ""}
+    ${other ? `<label class="lab" for="fname">Medicine name</label><input id="fname" data-i="name" maxlength="60" value="${esc(F.name)}" placeholder="As written on the label" autocomplete="off">
+      <span class="lab">Does it contain paracetamol or ibuprofen?</span><div class="small" style="margin-bottom:7px">Check the ingredients. Many cold and flu products do.</div>
+      <div class="chips">${chip("has", "none", "Neither")}${chip("has", "para", "Paracetamol")}${chip("has", "ibu", "Ibuprofen")}${chip("has", "unsure", "Both, or not sure")}</div>
+      <span class="lab">Amount given</span><div class="amt"><input data-i="amount" inputmode="decimal" aria-label="Amount given" value="${esc(F.amount)}"><b>${esc(F.unit)}</b></div>
+      <div class="chips" style="margin-top:8px">${["mL", "tablet", "puff", "drop", "mg", "dose"].map(u => chip("unit", u, u)).join("")}</div>
+      <span class="lab">From the label (optional)</span><div class="amt"><input data-i="gap" inputmode="decimal" aria-label="Hours between doses" value="${esc(F.gap)}"><b>hours apart, at least</b></div>
+      <div class="amt" style="margin-top:8px"><input data-i="max" inputmode="numeric" aria-label="Most doses in 24 hours" value="${esc(F.max)}"><b>doses at most in 24 hours</b></div>`
+    : `<span class="lab">Strength on the bottle or packet</span>
+      <div class="chips">${M.liquid.map(s => `<button type="button" data-f="pick" data-v="${s}" aria-pressed="${F.form === "liquid" && F.strength === s}">${s} mg in 5 mL</button>`).join("")}
+      <button type="button" data-f="pick" data-v="each" aria-pressed="${F.form === "each"}">Tablet, capsule or suppository</button><button type="button" data-f="pick" data-v="none" aria-pressed="${F.form === "none"}">Another strength, or not sure</button></div>
+      ${F.form === "each" ? `<label class="lab" for="feach">How strong is each one?</label><div class="amt"><input id="feach" data-i="each" inputmode="decimal" value="${esc(F.each)}"><b>mg each</b></div>` : ""}
+      ${F.form === "none" ? `<div class="warn check">If you can read the strength, write it in the note below. If the bottle has no clear label, don't use it.</div>` : ""}
+      <label class="lab" for="famount">Amount given</label><div class="amt"><input id="famount" data-i="amount" inputmode="decimal" value="${esc(F.amount)}"><b>${F.form === "each" ? "of them" : "mL"}</b></div>
+      <div class="mg" id="mg"></div>${lastD ? `<div class="small">Last recorded: ${esc(doseText(lastD))}</div>` : ""}`}
+    <span class="lab">When was it given?</span>
+    <div class="chips">${chip("when", "now", "Just now")}${chip("when", "15", "15 min ago")}${chip("when", "30", "30 min ago")}${chip("when", "60", "1 hour ago")}${chip("when", "set", "Another time")}</div>
+    ${F.when === "set" ? `<input type="datetime-local" data-i="time" aria-label="Date and time given" style="margin-top:8px" value="${esc(F.time)}" max="${localInput(Date.now())}">` : ""}
+    <label class="lab" for="fby">Given by</label><input id="fby" data-i="by" maxlength="30" value="${esc(F.by)}" autocomplete="off">
+    <label class="lab" for="fnote">Note (optional)</label><input id="fnote" data-i="note" maxlength="200" value="${esc(F.note)}" placeholder="e.g. temperature 38.6, or spat some out" autocomplete="off">
+    <div class="err" id="ferr" role="alert"></div><button class="btn main" data-a="save">Record for ${esc(k.name)}</button>`);
+  drawMg();
+}
+const toNum = s => { s = String(s).trim().replace(",", "."); return /^\d*\.?\d+$|^\d+\.$/.test(s) ? parseFloat(s) : NaN; };
+const calcMg = () => { const a = toNum(F.amount), e = F.form === "each" ? toNum(F.each) : F.strength; return a > 0 && e > 0 ? (F.form === "each" ? a * e : a * e / 5) : null; };
+function drawMg() { const e = $("mg"); if (e) { const m = calcMg(); e.textContent = m ? `That's ${num(m)} mg of ${MEDS[F.ing].name.toLowerCase()}` : ""; } }
+
+function readForm() {
+  const err = m => { $("ferr").textContent = m; return null; }, a = toNum(F.amount), other = F.ing === "other";
+  if (other && !F.name.trim()) return err("Add the medicine's name.");
+  if (other && !F.has) return err("Choose whether it contains paracetamol or ibuprofen.");
+  if (!other && F.form === "liquid" && !F.strength) return err("Choose the strength on the bottle.");
+  if (!other && F.form === "each" && !(toNum(F.each) > 0)) return err("Add how many mg each one is.");
+  if (!(a > 0)) return err("Add the amount given, using numbers.");
+  if (F.gap !== "" && !(toNum(F.gap) > 0)) return err("Hours apart needs to be a number, or left empty.");
+  if (F.max !== "" && !(toNum(F.max) >= 1)) return err("Doses in 24 hours needs to be a number, or left empty.");
+  if (!F.by.trim()) return err("Add who gave it.");
+  const t = F.when === "now" ? Date.now() : F.when === "set" ? new Date(F.time).getTime() : Date.now() - F.when * 60000;
+  if (!t) return err("Choose the date and time.");
+  if (t > Date.now() + 60000) return err("That time hasn't happened yet. Only record doses already given.");
+  const d = { id: (base || { push: () => ({ key: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) }) }).push().key, kid: F.kid, ing: F.ing, amount: a, at: t, by: F.by.trim(), loggedBy: me.name, loggedAt: Date.now() };
+  if (F.note.trim()) d.note = F.note.trim();
+  if (other) {
+    d.name = F.name.trim(); d.unit = F.unit;
+    if (F.has === "para" || F.has === "unsure") d.contains = { para: true };
+    if (F.has === "ibu" || F.has === "unsure") d.contains = { ...d.contains, ibu: true };
+    if (F.gap !== "") d.gap = toNum(F.gap); if (F.max !== "") d.max = Math.floor(toNum(F.max));
+  } else {
+    d.unit = F.form === "each" ? "x" : "mL";
+    const m = calcMg(); if (F.form !== "none" && m) { d.strength = F.form === "each" ? toNum(F.each) : F.strength; d.mg = Math.round(m * 100) / 100; }
+  }
+  return d;
+}
+function trySave() {
+  const d = readForm(); if (!d) return;
+  const red = [], amber = [], say = (m, c, gap, max) => c.forEach(x => red.push(x.type === "gap"
+    ? `${esc(m)} was also recorded at ${fmtWhen(x.near.at)} by ${esc(x.near.by)}. That's less than ${num(gap)} hours apart.`
+    : `This would be ${x.n} doses of ${esc(m.toLowerCase())} within 24 hours. The limit is ${max}.`));
+  Object.entries(MEDS).forEach(([key, M]) => { if (countsAs(d, key)) say(M.name, clashes(dosesFor(d.kid, key), d.at, M.gap, M.max), M.gap, M.max); });
+  if (d.ing === "other" && (d.gap || d.max)) say(d.name, clashes(dosesFor(d.kid, "o:" + d.name.toLowerCase()), d.at, d.gap, d.max), d.gap, d.max);
+  if (d.mg) { const L = dosesFor(d.kid, d.ing).filter(x => x.mg).pop(); if (L && (d.mg > L.mg * 1.25 || d.mg < L.mg * .75)) amber.push(`This is ${num(d.mg)} mg. The last recorded dose was ${num(L.mg)} mg. Check the strength and amount.`); }
+  if (d.unit === "mL" && d.amount > 30) amber.push(`${num(d.amount)} mL is a large amount. Check it's right.`);
+  if (d.at < Date.now() - DAY) amber.push(`This was given ${fmtWhen(d.at)}, more than a day ago. Check the date.`);
+  if (!red.length && !amber.length) { commit(d, false); return; }
+  const k = cloud.kids[d.kid];
+  $("dlg").innerHTML = `<h2>${red.length ? "Stop and check" : "Check this first"}</h2><p>${esc(k.name)}: ${esc(medName(d))}, ${esc(doseText(d))}, ${fmtWhen(d.at)}</p>
+    ${red.map(x => `<div class="warn">${x}</div>`).join("")}${amber.map(x => `<div class="warn check">${x}</div>`).join("")}
+    ${red.length ? `<p><b>If it hasn't been given yet, don't give it.</b></p>` : ""}
+    <button class="btn main" data-a="dno">${red.length ? "Not given. Go back" : "Go back and change it"}</button>
+    <button class="btn ${red.length ? "red" : ""}" data-a="dyes">${red.length ? "It's already been given. Record it" : "It's right. Record it"}</button>`;
+  $("dlg").onclick = e => { const b = e.target.closest("[data-a]"); if (!b) return; e.stopPropagation(); $("dlg").close(); if (b.dataset.a === "dyes") commit(d, red.length > 0); };
+  $("dlg").showModal();
+}
+function commit(d, over) {
+  if (!saveDose(d)) return;
+  closeSheet();
+  if (!over) { toast("Dose recorded"); return; }
+  setTimeout(() => {
+    $("dlg").innerHTML = `<h2>Recorded. Now get advice</h2><p>${esc(cloud.kids[d.kid].name)} may have had too much, or had it too soon. Call the National Poisons Centre now. Don't wait for symptoms.</p>
+      <a class="btn main" style="text-align:center;text-decoration:none" href="tel:0800764766">Call 0800 764 766</a><p>If they're hard to wake, having trouble breathing or having a seizure, call <a href="tel:111">111</a>.</p><button class="btn" data-a="dno">Close</button>`;
+    $("dlg").onclick = e => { if (e.target.closest("button")) $("dlg").close(); };
+    $("dlg").showModal();
+  }, 150);
+}
+
+/* ---------- full record ---------- */
+function drawHist() {
+  const k = cloud.kids[histKid], u = unsent(), list = allDoses().filter(d => d.kid === histKid).sort((a, b) => b.at - a.at), show = list.filter(d => d.at > Date.now() - histDays * DAY);
+  let day = "", rows = "";
+  show.forEach(d => {
+    if (dayKey(d.at) !== day) { day = dayKey(d.at); rows += `<div class="day">${new Date(d.at).toLocaleDateString("en-NZ", { weekday: "long", day: "numeric", month: "long" })}</div>`; }
+    rows += `<div class="dose ${d.void ? "void" : ""}"><div class="t">${fmtT(d.at)}</div><div class="d"><div><b>${esc(medName(d))}</b>, ${esc(doseText(d))}</div>
+      <div class="small">Given by ${esc(d.by)}${d.loggedBy !== d.by ? `, recorded by ${esc(d.loggedBy)}` : ""}${d.contains ? `. Counted as ${[d.contains.para && "paracetamol", d.contains.ibu && "ibuprofen"].filter(Boolean).join(" and ")}` : ""}${d.note ? `<br>${esc(d.note)}` : ""}</div>
+      ${d.void ? `<span class="tag">Crossed out by ${esc(d.void.by)}, ${fmtWhen(d.void.at)}</span>` : ""}${u[d.id] ? `<span class="tag">Not sent yet</span>` : ""}</div>
+      ${d.void ? "" : `<button data-a="void" data-id="${esc(d.id)}">Cross out</button>`}</div>`;
+  });
+  sheet("hist", `<div class="bar"><h2>${esc(k.emoji)} ${esc(k.name)}'s record</h2><button data-a="close">Close</button></div>${fresh() ? "" : syncBox()}
+    <button class="btn" data-a="copy">Copy the last 7 days</button><div class="small">Handy for a doctor, nurse or pharmacist.</div>
+    ${rows || `<p>Nothing recorded in the last ${histDays} days.</p>`}${show.length < list.length ? `<button class="link" data-a="older">Show older doses</button>` : ""}`);
+}
+function voidDose(id) {
+  const d = allDoses().find(x => x.id === id); if (!d) return;
+  if (!confirm(`Cross out ${medName(d)} at ${fmtWhen(d.at)}?\n\nOnly do this if it was recorded by mistake. It stops counting, but stays in the record.`)) return;
+  saveDose({ ...d, void: { by: me.name, at: Date.now() } });
+}
+async function copyWeek() {
+  const k = cloud.kids[histKid], l = allDoses().filter(d => d.kid === histKid && !d.void && d.at > Date.now() - 7 * DAY).sort((a, b) => a.at - b.at);
+  const txt = `Medicine recorded for ${k.name}, last 7 days\n` + (l.map(d => `${new Date(d.at).toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" })} ${fmtT(d.at)}: ${medName(d)}, ${doseText(d)}, given by ${d.by}${d.note ? " (" + d.note + ")" : ""}`).join("\n") || "Nothing recorded") + (fresh() ? "" : "\nThis may not be up to date.");
+  try { await navigator.clipboard.writeText(txt); toast("Copied"); } catch (e) { alert(txt); }
+}
+
+/* ---------- settings ---------- */
+function settings(first) {
+  sheet("set", `<div class="bar"><h2>${first ? "Record started" : "Settings"}</h2><button data-a="close">Done</button></div>
+    <span class="lab">Parent code</span><div class="code">${esc(me.code)}</div>
+    <p class="small">On the other parent's phone, open Medicine and type this under "Second parent". Save it somewhere private, like a password manager. Anyone with this code can see the record. Never use it on the kids' tablet.</p>
+    <button class="btn" data-a="copycode">Copy the code</button>
+    <span class="lab">Your name on this phone</span><input data-me maxlength="30" aria-label="Your name" value="${esc(me.name)}">
+    <span class="lab">Children</span>${kids().map(k => `<div class="kidrow"><input data-kn="${esc(k.id)}" aria-label="Child's name" maxlength="30" value="${esc(k.name)}"><button data-a="kidhide" data-k="${esc(k.id)}">Hide</button></div>`).join("")}
+    <button class="link" data-a="kidadd">+ Add a child</button>${vals(cloud.kids).some(k => k.hidden) ? ` <button class="link" data-a="kidshow">Show hidden children</button>` : ""}
+    <span class="lab">This phone</span><button class="btn red" data-a="leave">Remove the record from this phone</button><p class="small">The record stays in Firebase. You'll need the parent code to get back in.</p>`);
+}
+const setKid = (id, ch) => { if (!base) { toast("Not connected yet. Try again soon"); return; } const k = { ...cloud.kids[id], ...ch }; cloud.kids = { ...cloud.kids, [id]: k }; return base.child("kids/" + id).set(k).catch(() => toast("Couldn't save that change")); };
+
+/* ---------- taps and typing ---------- */
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.i && F) { F[t.dataset.i] = t.value; $("ferr").textContent = ""; drawMg(); }
+  if (t.dataset.sk) setKids[t.dataset.sk].name = t.value;
+});
+document.addEventListener("change", e => {
+  const t = e.target, v = t.value.trim();
+  if (t.dataset.me !== undefined && v) { me.name = v; put(ME, me); }
+  if (t.dataset.kn && v) setKid(t.dataset.kn, { name: v });
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-f],[data-a]"); if (!b || b.closest("dialog")) return;
+  if (b.dataset.f && F) {
+    const f = b.dataset.f, v = b.dataset.v;
+    if (f === "pick") { F.form = v === "each" || v === "none" ? v : "liquid"; F.strength = F.form === "liquid" ? +v : null; } else F[f] = v;
+    if (f === "when" && v === "set" && !F.time) F.time = localInput(Date.now());
+    drawForm(); return;
+  }
+  const a = b.dataset.a, k = b.dataset.k;
+  if (a === "new") newDose(k, b.dataset.m);
+  if (a === "save") trySave();
+  if (a === "close") closeSheet();
+  if (a === "hist") { histKid = k; histDays = 14; drawHist(); }
+  if (a === "older") { histDays = 36500; drawHist(); }
+  if (a === "void") voidDose(b.dataset.id);
+  if (a === "copy") copyWeek();
+  if (a === "settings") settings();
+  if (a === "create") create();
+  if (a === "join") join();
+  if (a === "skadd") { const n = $("sname").value, c = $("scode").value; setKids.push({ name: "", emoji: "🙂" }); setupScreen(); $("sname").value = n; $("scode").value = c; }
+  if (a === "copycode") navigator.clipboard.writeText(me.code).then(() => toast("Code copied"), () => toast("Press and hold the code to copy it"));
+  if (a === "kidadd") { const n = (prompt("Child's name") || "").trim(); if (n && base) { const id = base.push().key, i = vals(cloud.kids).length; setKid(id, { id, name: n, emoji: "🙂", color: COLOURS[i % COLOURS.length], order: i }); settings(); } else if (n) toast("Not connected yet. Try again soon"); }
+  if (a === "kidhide" && confirm("Hide this child? Their record is kept.")) { setKid(k, { hidden: true }); settings(); }
+  if (a === "kidshow") { vals(cloud.kids).filter(x => x.hidden).forEach(x => setKid(x.id, { hidden: false })); settings(); }
+  if (a === "leave") {
+    if (Object.keys(unsent()).length) { alert("Some entries haven't been sent yet. Connect to the internet and wait for them to send first."); return; }
+    if (confirm("Remove the record from this phone?\n\nMake sure the parent code is saved somewhere. It can't be recovered.")) { [ME, CACHE, OUT].forEach(x => { try { localStorage.removeItem(x); } catch (z) {} }); location.reload(); }
+  }
+});
+render(); start();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>

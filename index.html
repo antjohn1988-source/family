@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8ef">
+<title>Family</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;background:#fff8ef;color:#2b2340;font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,"Noto Color Emoji",sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 16px 40px}
+h1{font-size:34px;margin:0}
+.date{color:#6f6580;font-weight:700;font-size:17px;margin:4px 0 22px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:170px;padding:18px 12px;border-radius:26px;text-decoration:none;color:#2b2340;background:var(--c);box-shadow:0 5px 0 rgba(0,0,0,.1);text-align:center}
+.tile:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.1)}
+.tile .em{font-size:60px;line-height:1.15}
+.tile b{font-size:21px;margin-top:8px}
+.tile span.s{font-size:14px;font-weight:700;color:#554b66;margin-top:2px}
+.ask{background:#fff;border-radius:24px;padding:20px;box-shadow:0 4px 0 rgba(0,0,0,.06)}
+.ask h2{margin:0 0 6px;font-size:22px}
+.ask p{margin:0 0 14px;color:#6f6580;font-weight:700}
+button{font:inherit;color:inherit;cursor:pointer}
+.ask button{display:block;width:100%;border:none;border-radius:18px;padding:18px;margin-top:10px;font-weight:800;font-size:19px;background:#ffe3b8}
+.change{display:block;margin:34px auto 0;border:none;background:none;color:#6f6580;font-weight:700;font-size:14px;text-decoration:underline;padding:12px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+/* Which buttons show on which device. To add an app later, add a line here. */
+var APPS = [
+  { em: "⭐", name: "Routine Stars", sub: "Routines and star jars", href: "../routine/", c: "#ffd9b0", on: ["phone", "tablet"] },
+  { em: "📱", name: "Star Remote", sub: "Send stars, check jobs", href: "../routine/?remote", c: "#e6d3ff", on: ["phone"] },
+  { em: "📝", name: "Todoro", sub: "Lists", href: "../Todoro/", c: "#cfe6ff", on: ["phone", "tablet"] },
+  { em: "💊", name: "Medicine", sub: "What was given, and when", href: "medicine.html", c: "#ffd3dc", on: ["phone"] }
+];
+var KEY = "family-device", device = null;
+try { device = localStorage.getItem(KEY); } catch (e) {}
+function choose(d) { device = d; try { if (d) localStorage.setItem(KEY, d); else localStorage.removeItem(KEY); } catch (e) {} draw(); }
+function draw() {
+  var el = document.getElementById("app"), now = new Date();
+  var top = '<h1>Our family</h1><div class="date">' + now.toLocaleDateString("en-NZ", { weekday: "long", day: "numeric", month: "long" }) + "</div>";
+  if (device !== "phone" && device !== "tablet") {
+    el.innerHTML = top + '<div class="ask"><h2>What is this device?</h2><p>The kids\' tablet won\'t show the Star Remote or Medicine buttons.</p>' +
+      '<button data-d="phone">📱 A parent\'s phone</button><button data-d="tablet">🧒 The kids\' tablet</button></div>';
+  } else {
+    el.innerHTML = top + '<div class="tiles">' + APPS.filter(function (a) { return a.on.indexOf(device) >= 0; }).map(function (a) {
+      return '<a class="tile" style="--c:' + a.c + '" href="' + a.href + '"><span class="em">' + a.em + "</span><b>" + a.name + '</b><span class="s">' + a.sub + "</span></a>";
+    }).join("") + '</div><button class="change" data-d="">' + (device === "phone" ? "This is a parent's phone. Change" : "Change device") + "</button>";
+  }
+}
+document.addEventListener("click", function (e) { var b = e.target.closest("[data-d]"); if (b) choose(b.getAttribute("data-d")); });
+document.addEventListener("visibilitychange", function () { if (!document.hidden) draw(); });
+draw();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+</script>
+</body>
+</html>
