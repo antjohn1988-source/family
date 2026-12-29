@@ -69,6 +69,12 @@ input,textarea{width:100%;min-height:50px;border:2px solid var(--line);border-ra
 dialog{border:none;border-radius:22px;padding:18px;width:min(520px,calc(100% - 28px));max-height:calc(100% - 28px);overflow-y:auto;color:var(--ink)}
 dialog::backdrop{background:rgba(25,30,45,.6)}
 dialog h2{margin:0 0 6px;font-size:22px}
+.lock{max-width:340px;margin:0 auto;text-align:center;padding-top:4vh}
+.lock h1{font-size:26px;margin:0 0 4px}
+.dots{font-size:34px;letter-spacing:12px;height:50px;margin:8px 0 0 12px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 14px}
+.pad button{border:none;background:#fff;border-radius:18px;height:66px;font-size:26px;font-weight:800;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.lock .btn{text-decoration:none}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:99px;padding:12px 20px;font-weight:700;z-index:30;max-width:92vw}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 [hidden]{display:none!important}
@@ -240,7 +246,7 @@ function medBlock(k, key, name, eg, gap, max) {
   const s = standing(dosesFor(k.id, key), gap, max, Date.now()), L = s.last;
   let state;
   if (s.until) state = `<div class="state wait">Too soon. Wait until at least ${fmtWhen(s.until)}. ${s.why === "max" ? `${s.count} doses recorded in the last 24 hours.` : `It hasn't been ${gap} hours yet.`}</div>`;
-  else if (!fresh()) state = `<div class="state unsure">Check with the other parent. This phone isn't up to date.</div>`;
+  else if (!fresh()) state = `<div class="state unsure">Check with the other parent. This device isn't up to date.</div>`;
   else if (L && gap) state = `<div class="state">${gap} hours have passed since the last recorded dose.</div>`;
   else state = "";
   const via = L && L.ing !== key && !key.startsWith("o:") ? ` in ${esc(L.name)}` : "";
@@ -266,9 +272,64 @@ const HELP = `<section class="help"><h2>Need help?</h2>
   <p><b>Health advice, 24 hours:</b> Healthline <a href="tel:0800611116">0800 611 116</a>. <b>Emergency:</b> <a href="tel:111">111</a>.</p>
   <p><b>How much to give:</b> use the label or <a href="https://healthify.nz/paracetamol-dose-calculator" target="_blank" rel="noopener">Healthify's paracetamol calculator</a>. For ibuprofen, ask a pharmacist or see <a href="https://healthify.nz/ibuprofen-children" target="_blank" rel="noopener">Healthify</a>.</p>
   <p class="small">This page only shows what has been recorded. It can't tell you whether a dose is safe. If the label or your doctor says something different, follow them.</p></section>`;
+/* ---------- shared tablet: hidden behind a PIN, and locks itself ---------- */
+let locked = !!(me && me.tablet), pin = "", pinMsg = "", touched = Date.now(), wasOpen = false;
+const TRIES = "family-medicine-tries", KIDSAPP = "../Routine/";
+async function pinHash(p) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(me.code + ":" + p)); return Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, "0")).join(""); }
+function lockNow() {
+  if (!me || !me.tablet || locked) return;
+  locked = true; pin = ""; pinMsg = "";
+  if (!$("sheet").hidden) { history.replaceState(null, ""); hideSheet(); }
+  if ($("dlg").open) $("dlg").close();
+  render();
+}
+function lockScreen() {
+  const n = Object.keys(unsent()).length;
+  $("app").innerHTML = `<div class="lock"><h1>💊 Medicine record</h1><div>Grown-ups: enter your PIN</div>
+    <div class="dots" aria-label="${pin.length} of 4 numbers entered">${"●".repeat(pin.length) + "○".repeat(4 - pin.length)}</div>
+    <div class="err" role="alert" style="margin:0 0 6px">${esc(pinMsg)}</div>
+    <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(x => `<button data-a="pin" data-v="${x}">${x}</button>`).join("")}<span></span><button data-a="pin" data-v="0">0</button><button data-a="pin" data-v="x" aria-label="Delete">⌫</button></div>
+    ${n ? `<div class="sync bad">⚠️ ${n} ${n === 1 ? "entry hasn't" : "entries haven't"} been sent yet. Leave this page open until this message goes.</div>` : ""}
+    <a class="btn main" href="${KIDSAPP}">⭐ Back to Routine Stars</a>
+    <button class="link" data-a="forgot">Forgotten the PIN?</button></div>`;
+}
+async function pinTap(v) {
+  const t = get(TRIES, { n: 0, until: 0 });
+  if (Date.now() < t.until) { pin = ""; pinMsg = "Too many tries. Wait a minute, then try again."; return lockScreen(); }
+  if (v === "x") pin = pin.slice(0, -1); else if (pin.length < 4) pin += v; else return;
+  pinMsg = ""; lockScreen();
+  if (pin.length < 4) return;
+  const good = (await pinHash(pin)) === me.pin; pin = "";
+  if (good) { put(TRIES, { n: 0, until: 0 }); locked = false; wasOpen = true; touched = Date.now(); render(); if (Date.now() - checkedAt > 20000) checked = false; check(); render(); return; }
+  t.n++; if (t.n >= 5) { t.n = 0; t.until = Date.now() + 60000; }
+  put(TRIES, t); pinMsg = t.until > Date.now() ? "Too many tries. Wait a minute, then try again." : "That PIN isn't right."; lockScreen();
+}
+function askPin() {
+  const a = (prompt("Choose a 4-number PIN for this tablet") || "").trim(); if (!a) return "";
+  if (!/^\d{4}$/.test(a)) { alert("The PIN needs to be 4 numbers."); return ""; }
+  if ((prompt("Type the PIN again") || "").trim() !== a) { alert("Those didn't match. Try again."); return ""; }
+  return a;
+}
+async function forgotPin() {
+  const c = prompt("Type the parent code. It's in Medicine settings on a parent's phone."); if (c == null) return;
+  if (normCode(c) !== me.code) { alert("That code doesn't match."); return; }
+  const p = askPin(); if (!p) return;
+  me.pin = await pinHash(p); put(ME, me); put(TRIES, { n: 0, until: 0 }); locked = false; wasOpen = true; touched = Date.now(); render();
+}
+["pointerdown", "keydown", "input"].forEach(x => document.addEventListener(x, () => touched = Date.now(), true));
+/* Locks after 2 minutes without a touch, then goes back to Routine Stars once everything has been sent. */
+setInterval(() => {
+  if (!me || !me.tablet || document.hidden) return;
+  const idle = Date.now() - touched;
+  if (!locked && idle > 120000) lockNow();
+  if (locked && idle > (wasOpen ? 135000 : 45000) && !Object.keys(unsent()).length) location.href = KIDSAPP;
+}, 5000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) lockNow(); else touched = Date.now(); });
+
 function render() {
+  if (me && locked) { lockScreen(); return; }
   if (!me) { if (!$("setup")) setupScreen(); return; }
-  $("app").innerHTML = `<div class="top"><a href="./" aria-label="Family home">🏠</a><h1>Medicine record</h1><button data-a="settings" aria-label="Settings">⚙️</button></div>
+  $("app").innerHTML = `<div class="top"><a href="./" aria-label="Family home">🏠</a><h1>Medicine record</h1>${me.tablet ? `<button data-a="lock" aria-label="Lock">🔒</button>` : ""}<button data-a="settings" aria-label="Settings">⚙️</button></div>
     ${syncBox()}${kids().map(kidCard).join("") || (loadedK || !connected ? `<div class="help">No children yet. Add them in ⚙️ Settings.</div>` : `<div class="help">Loading…</div>`)}${HELP}`;
   if (histKid && !$("sheet").hidden && $("sheet").dataset.v === "hist") drawHist();
 }
@@ -276,14 +337,40 @@ function render() {
 /* ---------- first set-up on a phone ---------- */
 const genCode = () => { const a = "abcdefghjkmnpqrstuvwxyz23456789", r = new Uint32Array(16); crypto.getRandomValues(r); return Array.from(r, n => a[n % a.length]).join("").match(/.{4}/g).join("-"); };
 const normCode = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/(.{4})(?=.)/g, "$1-");
-let setKids = null;
+let setKids = null, setTab = false;
+try { setTab = localStorage.getItem("family-device") === "tablet"; } catch (e) {}
+function setupTablet() {
+  $("app").innerHTML = `<div id="setup"><div class="top"><a href="./" aria-label="Family home">🏠</a><h1>Medicine record</h1></div>
+    <p>Set this up on a parent's phone first. Then connect this tablet with the parent code, which is in ⚙️ Settings on that phone.</p>
+    <label class="lab" for="snames">Parents' names, with a comma between</label><input id="snames" maxlength="60" placeholder="e.g. Mum, Dad" autocomplete="off">
+    <label class="lab" for="scode">Parent code</label><input id="scode" placeholder="xxxx-xxxx-xxxx-xxxx" autocapitalize="off" autocomplete="off" spellcheck="false">
+    <label class="lab" for="spin">Choose a 4-number PIN for this tablet</label><input id="spin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+    <p class="small">Pick one the kids won't guess. It isn't the parent code, so you can both remember it.</p>
+    <button class="btn main" data-a="joint">Connect this tablet</button><div class="err" id="serr" role="alert"></div>
+    <button class="link" data-a="swap">This is a parent's phone, not a shared tablet</button></div>`;
+}
+async function joinTablet() {
+  const names = $("snames").value.split(",").map(x => x.trim()).filter(Boolean).slice(0, 4), code = normCode($("scode").value), p = $("spin").value.trim(), no = m => { $("serr").textContent = m; };
+  if (!names.length) return no("Add the parents' names.");
+  if (code.length !== 19) return no("The parent code has 16 letters and numbers. Check it and try again.");
+  if (!/^\d{4}$/.test(p)) return no("The PIN needs to be 4 numbers.");
+  if (busy) return; busy = true; no("Checking…");
+  try {
+    await within(open(), 15000);
+    const s = await within(at(code).child("meta").get(), 15000);
+    if (!s.exists()) no("No record has that code. Check each letter and number.");
+    else { me = { code, name: "Fridge tablet", tablet: true, people: names }; me.pin = await pinHash(p); put(ME, me); cloud = { kids: {}, doses: {}, at: 0 }; saveCache(); locked = false; wasOpen = true; touched = Date.now(); start(); }
+  } catch (e) { console.error(e); setupErr(e); }
+  busy = false;
+}
 function setupScreen() {
+  if (setTab) return setupTablet();
   if (!setKids) {
     const star = vals(get("kid-routines-remote-kids", []));
     setKids = star.length ? star.map(k => ({ id: String(k.id), name: k.name, emoji: k.emoji, color: k.color })) : [{ name: "", emoji: "🙂" }, { name: "", emoji: "🙂" }];
   }
   $("app").innerHTML = `<div id="setup"><div class="top"><a href="./" aria-label="Family home">🏠</a><h1>Medicine record</h1></div>
-    <div class="sync bad">Parents' phones only. Don't set this up on the kids' tablet.</div>
+    <div class="sync bad">For a parent's phone. <button class="link" style="padding:0;min-height:0;color:inherit" data-a="swap">Setting up a shared tablet instead?</button></div>
     <label class="lab" for="sname">Your name</label><input id="sname" maxlength="30" placeholder="e.g. Mum or Dad" autocomplete="off">
     <section class="card" style="margin-top:18px"><h2>First parent</h2><p>Check the children's names, then start the record. You'll get a parent code for the other phone.</p>
       <div id="skids">${setKids.map((k, i) => `<div class="kidrow"><input data-sk="${i}" aria-label="Child ${i + 1}" maxlength="30" placeholder="Child's name" value="${esc(k.name)}"></div>`).join("")}</div>
@@ -334,7 +421,7 @@ addEventListener("popstate", () => { if (!$("sheet").hidden) hideSheet(); });
 if (history.state && history.state.sheet) history.replaceState(null, "");
 
 function newDose(kid, m) {
-  F = { kid, ing: MEDS[m] ? m : "other", key: m, strength: null, form: "liquid", amount: "", unit: "mL", when: "now", time: "", by: me.name, note: "", name: "", has: null, gap: "", max: "", each: "" };
+  F = { kid, ing: MEDS[m] ? m : "other", key: m, strength: null, form: "liquid", amount: "", unit: "mL", when: "now", time: "", by: me.tablet ? "" : me.name, someone: false, note: "", name: "", has: null, gap: "", max: "", each: "" };
   if (m.startsWith("o:")) {
     const d = dosesFor(kid, m).pop();
     if (d) { F.name = d.name; F.unit = d.unit; F.gap = d.gap || ""; F.max = d.max || ""; F.has = d.contains ? (d.contains.para && d.contains.ibu ? "unsure" : d.contains.para ? "para" : "ibu") : "none"; }
@@ -349,7 +436,7 @@ function drawForm() {
   sheet("form", `<div class="bar"><h2>${M ? M.name : "Medicine"} for ${esc(k.name)}</h2><button data-a="close">Cancel</button></div>
     <div class="who" style="--c:${safeCol(k.color)}">For ${esc(k.emoji)} ${esc(k.name)}</div>
     ${st && st.until ? `<div class="warn">Too soon to give another dose. Wait until at least ${fmtWhen(st.until)}. Last recorded: ${fmtWhen(st.last.at)} by ${esc(st.last.by)}.</div>` : ""}
-    ${!fresh() ? `<div class="warn check">This phone isn't up to date. Check with the other parent before giving anything.</div>` : ""}
+    ${!fresh() ? `<div class="warn check">This device isn't up to date. Check with the other parent before giving anything.</div>` : ""}
     ${other ? `<label class="lab" for="fname">Medicine name</label><input id="fname" data-i="name" maxlength="60" value="${esc(F.name)}" placeholder="As written on the label" autocomplete="off">
       <span class="lab">Does it contain paracetamol or ibuprofen?</span><div class="small" style="margin-bottom:7px">Check the ingredients. Many cold and flu products do.</div>
       <div class="chips">${chip("has", "none", "Neither")}${chip("has", "para", "Paracetamol")}${chip("has", "ibu", "Ibuprofen")}${chip("has", "unsure", "Both, or not sure")}</div>
@@ -367,7 +454,8 @@ function drawForm() {
     <span class="lab">When was it given?</span>
     <div class="chips">${chip("when", "now", "Just now")}${chip("when", "15", "15 min ago")}${chip("when", "30", "30 min ago")}${chip("when", "60", "1 hour ago")}${chip("when", "set", "Another time")}</div>
     ${F.when === "set" ? `<input type="datetime-local" data-i="time" aria-label="Date and time given" style="margin-top:8px" value="${esc(F.time)}" max="${localInput(Date.now())}">` : ""}
-    <label class="lab" for="fby">Given by</label><input id="fby" data-i="by" maxlength="30" value="${esc(F.by)}" autocomplete="off">
+    ${me.tablet ? `<span class="lab">Given by</span><div class="chips">${me.people.map(p => `<button type="button" data-f="by" data-v="${esc(p)}" aria-pressed="${!F.someone && F.by === p}">${esc(p)}</button>`).join("")}<button type="button" data-f="someone" data-v="1" aria-pressed="${!!F.someone}">Someone else</button></div>` : `<label class="lab" for="fby">Given by</label>`}
+    ${!me.tablet || F.someone ? `<input id="fby" data-i="by" aria-label="Given by" maxlength="30" style="margin-top:${me.tablet ? 8 : 0}px" value="${esc(F.by)}" autocomplete="off">` : ""}
     <label class="lab" for="fnote">Note (optional)</label><input id="fnote" data-i="note" maxlength="200" value="${esc(F.note)}" placeholder="e.g. temperature 38.6, or spat some out" autocomplete="off">
     <div class="err" id="ferr" role="alert"></div><button class="btn main" data-a="save">Record for ${esc(k.name)}</button>`);
   drawMg();
@@ -385,7 +473,7 @@ function readForm() {
   if (!(a > 0)) return err("Add the amount given, using numbers.");
   if (F.gap !== "" && !(toNum(F.gap) > 0)) return err("Hours apart needs to be a number, or left empty.");
   if (F.max !== "" && !(toNum(F.max) >= 1)) return err("Doses in 24 hours needs to be a number, or left empty.");
-  if (!F.by.trim()) return err("Add who gave it.");
+  if (!F.by.trim()) return err(me.tablet ? "Choose who gave it." : "Add who gave it.");
   const t = F.when === "now" ? Date.now() : F.when === "set" ? new Date(F.time).getTime() : Date.now() - F.when * 60000;
   if (!t) return err("Choose the date and time.");
   if (t > Date.now() + 60000) return err("That time hasn't happened yet. Only record doses already given.");
@@ -463,13 +551,17 @@ async function copyWeek() {
 /* ---------- settings ---------- */
 function settings(first) {
   sheet("set", `<div class="bar"><h2>${first ? "Record started" : "Settings"}</h2><button data-a="close">Done</button></div>
+    ${me.tablet ? `<p>This is a shared tablet. It locks after 2 minutes, when the screen turns off, or when you tap 🔒.</p>
+    <button class="btn" data-a="newpin">Change the PIN</button>
+    <label class="lab" for="speople">Parents' names, with a comma between</label><input id="speople" data-people maxlength="60" value="${esc(me.people.join(", "))}">
+    <p class="small">The parent code isn't shown here. It's in Settings on your phones.</p>` : `
     <span class="lab">Parent code</span><div class="code">${esc(me.code)}</div>
-    <p class="small">On the other parent's phone, open Medicine and type this under "Second parent". Save it somewhere private, like a password manager. Anyone with this code can see the record. Never use it on the kids' tablet.</p>
+    <p class="small">On the other parent's phone, open Medicine and type this under "Second parent". Save it somewhere private, like a password manager. Anyone with this code can see the record. A shared tablet uses it once, then asks for a PIN.</p>
     <button class="btn" data-a="copycode">Copy the code</button>
-    <span class="lab">Your name on this phone</span><input data-me maxlength="30" aria-label="Your name" value="${esc(me.name)}">
+    <span class="lab">Your name on this phone</span><input data-me maxlength="30" aria-label="Your name" value="${esc(me.name)}">`}
     <span class="lab">Children</span>${kids().map(k => `<div class="kidrow"><input data-kn="${esc(k.id)}" aria-label="Child's name" maxlength="30" value="${esc(k.name)}"><button data-a="kidhide" data-k="${esc(k.id)}">Hide</button></div>`).join("")}
     <button class="link" data-a="kidadd">+ Add a child</button>${vals(cloud.kids).some(k => k.hidden) ? ` <button class="link" data-a="kidshow">Show hidden children</button>` : ""}
-    <span class="lab">This phone</span><button class="btn red" data-a="leave">Remove the record from this phone</button><p class="small">The record stays in Firebase. You'll need the parent code to get back in.</p>`);
+    <span class="lab">This ${me.tablet ? "tablet" : "phone"}</span><button class="btn red" data-a="leave">Remove the record from this ${me.tablet ? "tablet" : "phone"}</button><p class="small">The record stays in Firebase. You'll need the parent code to get back in.</p>`);
 }
 const setKid = (id, ch) => { if (!base) { toast("Not connected yet. Try again soon"); return; } const k = { ...cloud.kids[id], ...ch }; cloud.kids = { ...cloud.kids, [id]: k }; return base.child("kids/" + id).set(k).catch(() => toast("Couldn't save that change")); };
 
@@ -482,17 +574,25 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   const t = e.target, v = t.value.trim();
   if (t.dataset.me !== undefined && v) { me.name = v; put(ME, me); }
+  if (t.dataset.people !== undefined) { const l = v.split(",").map(x => x.trim()).filter(Boolean).slice(0, 4); if (l.length) { me.people = l; put(ME, me); } }
   if (t.dataset.kn && v) setKid(t.dataset.kn, { name: v });
 });
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-f],[data-a]"); if (!b || b.closest("dialog")) return;
   if (b.dataset.f && F) {
     const f = b.dataset.f, v = b.dataset.v;
-    if (f === "pick") { F.form = v === "each" || v === "none" ? v : "liquid"; F.strength = F.form === "liquid" ? +v : null; } else F[f] = v;
+    if (f === "pick") { F.form = v === "each" || v === "none" ? v : "liquid"; F.strength = F.form === "liquid" ? +v : null; } else if (f === "someone") { F.someone = true; F.by = ""; } else { F[f] = v; if (f === "by") F.someone = false; }
     if (f === "when" && v === "set" && !F.time) F.time = localInput(Date.now());
     drawForm(); return;
   }
   const a = b.dataset.a, k = b.dataset.k;
+  if (a === "pin") { pinTap(b.dataset.v); return; }
+  if (a === "forgot") { forgotPin(); return; }
+  if (locked) return;
+  if (a === "lock") lockNow();
+  if (a === "swap") { setTab = !setTab; setupScreen(); }
+  if (a === "joint") joinTablet();
+  if (a === "newpin") { const p = askPin(); if (p) pinHash(p).then(h => { me.pin = h; put(ME, me); toast("PIN changed"); }); }
   if (a === "new") newDose(k, b.dataset.m);
   if (a === "save") trySave();
   if (a === "close") closeSheet();
@@ -510,7 +610,7 @@ document.addEventListener("click", e => {
   if (a === "kidshow") { vals(cloud.kids).filter(x => x.hidden).forEach(x => setKid(x.id, { hidden: false })); settings(); }
   if (a === "leave") {
     if (Object.keys(unsent()).length) { alert("Some entries haven't been sent yet. Connect to the internet and wait for them to send first."); return; }
-    if (confirm("Remove the record from this phone?\n\nMake sure the parent code is saved somewhere. It can't be recovered.")) { [ME, CACHE, OUT].forEach(x => { try { localStorage.removeItem(x); } catch (z) {} }); location.reload(); }
+    if (confirm("Remove the record from this device?\n\nMake sure the parent code is saved somewhere. It can't be recovered.")) { [ME, CACHE, OUT].forEach(x => { try { localStorage.removeItem(x); } catch (z) {} }); location.reload(); }
   }
 });
 render(); start();

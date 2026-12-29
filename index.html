@@ -34,10 +34,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script>
 /* Which buttons show on which device. To add an app later, add a line here. */
 var APPS = [
-  { em: "⭐", name: "Routine Stars", sub: "Routines and star jars", href: "../routine/", c: "#ffd9b0", on: ["phone", "tablet"] },
-  { em: "📱", name: "Star Remote", sub: "Send stars, check jobs", href: "../routine/?remote", c: "#e6d3ff", on: ["phone"] },
+  { em: "⭐", name: "Routine Stars", sub: "Routines and star jars", href: "../Routine/", c: "#ffd9b0", on: ["phone", "tablet"] },
+  { em: "📱", name: "Star Remote", sub: "Send stars, check jobs", href: "../Routine/?remote", c: "#e6d3ff", on: ["phone"] },
   { em: "📝", name: "Todoro", sub: "Lists", href: "../Todoro/", c: "#cfe6ff", on: ["phone", "tablet"] },
-  { em: "💊", name: "Medicine", sub: "What was given, and when", href: "medicine.html", c: "#ffd3dc", on: ["phone"] }
+  { em: "💊", name: "Medicine", sub: "What was given, and when", href: "medicine.html", c: "#ffd3dc", on: ["phone", "tablet"] }
 ];
 var KEY = "family-device", device = null;
 try { device = localStorage.getItem(KEY); } catch (e) {}
@@ -46,7 +46,7 @@ function draw() {
   var el = document.getElementById("app"), now = new Date();
   var top = '<h1>Our family</h1><div class="date">' + now.toLocaleDateString("en-NZ", { weekday: "long", day: "numeric", month: "long" }) + "</div>";
   if (device !== "phone" && device !== "tablet") {
-    el.innerHTML = top + '<div class="ask"><h2>What is this device?</h2><p>The kids\' tablet won\'t show the Star Remote or Medicine buttons.</p>' +
+    el.innerHTML = top + '<div class="ask"><h2>What is this device?</h2><p>The kids\' tablet won\'t show the Star Remote, and Medicine needs a parent PIN there.</p>' +
       '<button data-d="phone">📱 A parent\'s phone</button><button data-d="tablet">🧒 The kids\' tablet</button></div>';
   } else {
     el.innerHTML = top + '<div class="tiles">' + APPS.filter(function (a) { return a.on.indexOf(device) >= 0; }).map(function (a) {
@@ -57,6 +57,10 @@ function draw() {
 document.addEventListener("click", function (e) { var b = e.target.closest("[data-d]"); if (b) choose(b.getAttribute("data-d")); });
 document.addEventListener("visibilitychange", function () { if (!document.hidden) draw(); });
 draw();
+/* On the tablet, go back to Routine Stars if nobody touches this page for 2 minutes. */
+var touched = Date.now();
+document.addEventListener("pointerdown", function () { touched = Date.now(); });
+setInterval(function () { if (device === "tablet" && !document.hidden && Date.now() - touched > 120000) location.href = "../Routine/"; }, 5000);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
 </script>
 </body>
